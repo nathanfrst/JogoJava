@@ -169,7 +169,7 @@ public class GameScreen extends ScreenAdapter {
         enemySpawnTimer += deltaTime;
         if (enemySpawnTimer >= ENEMY_SPAWN_INTERVAL) {
             enemySpawnTimer -= ENEMY_SPAWN_INTERVAL;
-            enemies.add(Enemy.spawn(gameViewport, enemyTexture, player));
+            enemies.add(Enemy.spawn(arenaBounds, enemyTexture, player));
         }
     }
 

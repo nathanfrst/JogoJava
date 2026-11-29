@@ -18,7 +18,6 @@ public final class PlayerAnimations implements Disposable {
     private static final float FOOT_X = 24f;
     private static final float FOOT_Y = 43f;
     private static final float IDLE_DURATION = 1.12f;
-    private static final float WALK_DURATION = .64f;
 
     // Cada linha representa uma direção; cada coluna representa um quadro.
     private final Array<Texture> textures = new Array<>();
@@ -72,22 +71,12 @@ public final class PlayerAnimations implements Disposable {
     }
 
     public static int frameIndex(PlayerMotion.State state, float time) {
-        float duration;
-        switch (state) {
-            case IDLE:
-                duration = IDLE_DURATION;
-                break;
-            case WALK:
-                duration = WALK_DURATION;
-                break;
-            default:
-                duration = PlayerMotion.DEATH_DURATION;
-                break;
-        }
+        float duration = state == PlayerMotion.State.IDLE
+            ? IDLE_DURATION : PlayerMotion.DEATH_DURATION;
 
         int frame = (int) (Math.max(0f, time) / duration * FRAME_COUNT);
         if (state == PlayerMotion.State.DEAD) {
-            // A morte para no último quadro; as outras animações se repetem.
+            // A morte para no último quadro; a animação parada se repete.
             return Math.min(frame, FRAME_COUNT - 1);
         }
         return frame % FRAME_COUNT;

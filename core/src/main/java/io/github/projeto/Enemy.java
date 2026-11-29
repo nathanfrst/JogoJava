@@ -3,8 +3,8 @@ package io.github.projeto;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
-import com.badlogic.gdx.utils.viewport.Viewport;
 
 /** Slime que anda diretamente em direção à posição atual do jogador. */
 public class Enemy extends GameObject {
@@ -46,12 +46,12 @@ public class Enemy extends GameObject {
         batch.draw(texture, imageX, imageY, imageWidth, imageHeight);
     }
 
-    public static Enemy spawn(Viewport viewport, Texture texture, Player player) {
+    public static Enemy spawn(Rectangle arenaBounds, Texture texture, Player player) {
         int edge = MathUtils.random(3);
-        float viewWidth = viewport.getWorldWidth();
-        float viewHeight = viewport.getWorldHeight();
-        float left = viewport.getCamera().position.x - viewWidth / 2f;
-        float bottom = viewport.getCamera().position.y - viewHeight / 2f;
+        float left = arenaBounds.x;
+        float bottom = arenaBounds.y;
+        float right = left + arenaBounds.width;
+        float top = bottom + arenaBounds.height;
         float imageWidth = texture.getWidth() * PIXEL_SCALE;
         float imageHeight = texture.getHeight() * PIXEL_SCALE;
         float horizontalMargin = (imageWidth - HITBOX_WIDTH) / 2f;
@@ -61,20 +61,20 @@ public class Enemy extends GameObject {
         // Escolhe uma das quatro bordas e coloca a imagem fora da tela.
         switch (edge) {
             case 0: // Acima.
-                x = MathUtils.random(left, left + viewWidth);
-                y = bottom + viewHeight + FOOT_OFFSET;
+                x = MathUtils.random(left, right);
+                y = top + FOOT_OFFSET;
                 break;
             case 1: // À direita.
-                x = left + viewWidth + horizontalMargin;
-                y = MathUtils.random(bottom, bottom + viewHeight);
+                x = right + horizontalMargin;
+                y = MathUtils.random(bottom, top);
                 break;
             case 2: // Abaixo.
-                x = MathUtils.random(left, left + viewWidth);
+                x = MathUtils.random(left, right);
                 y = bottom - imageHeight + FOOT_OFFSET;
                 break;
             default: // À esquerda.
                 x = left - imageWidth + horizontalMargin;
-                y = MathUtils.random(bottom, bottom + viewHeight);
+                y = MathUtils.random(bottom, top);
                 break;
         }
 
