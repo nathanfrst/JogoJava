@@ -4,6 +4,7 @@ import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
@@ -15,25 +16,26 @@ public class Player extends GameObject {
     private static final float ATTACK_RANGE = 2f;
     private static final float BODY_WIDTH = 20f / 32f;
     private static final float BODY_HEIGHT = 26f / 32f;
+    private static final float BORDER_MARGIN = .25f;
 
     private final PlayerAnimations visuals;
+    private final Rectangle arenaBounds;
     private final PlayerMotion motion = new PlayerMotion();
     private final Animation<Texture> attackAnimation;
     private final Sound attackSound;
     private final Array<Attack> attacks = new Array<>();
     private final Vector2 attackDirection = new Vector2(0f, -1f);
     private final Vector2 center = new Vector2();
-    private final Rectangle targetView = new Rectangle();
 
     private Array<Enemy> targetEnemies;
-    private boolean limitToView;
     private float life = MAX_LIFE;
     private float attackTimer;
 
     public Player(float x, float y, PlayerAnimations visuals,
-                  Animation<Texture> attackAnimation, Sound attackSound) {
+                  Animation<Texture> attackAnimation, Sound attackSound, Rectangle arenaBounds) {
         super(x, y, BODY_WIDTH, BODY_HEIGHT);
         this.visuals = visuals;
+        this.arenaBounds = arenaBounds;
         this.attackAnimation = attackAnimation;
         this.attackSound = attackSound;
     }
@@ -44,7 +46,6 @@ public class Player extends GameObject {
         attackTimer = ATTACK_COOLDOWN;
         attacks.clear();
         targetEnemies = null;
-        limitToView = false;
         attackDirection.set(0f, -1f);
         motion.reset();
     }
@@ -59,8 +60,17 @@ public class Player extends GameObject {
 
         rect.x += motion.getDisplacementX();
         rect.y += motion.getDisplacementY();
+        keepInsideArena();
         updateAutomaticAttack(deltaTime);
         updateAttacks(deltaTime);
+    }
+
+    public void keepInsideArena() {
+        // A margem evita cortar a imagem do jogador junto às bordas.
+        rect.x = MathUtils.clamp(rect.x,
+            arenaBounds.x + BORDER_MARGIN, arenaBounds.x + arenaBounds.width - rect.width - BORDER_MARGIN);
+        rect.y = MathUtils.clamp(rect.y,
+            arenaBounds.y + BORDER_MARGIN, arenaBounds.y + arenaBounds.height - rect.height - BORDER_MARGIN);
     }
 
     private void updateAutomaticAttack(float deltaTime) {
@@ -95,7 +105,7 @@ public class Player extends GameObject {
         Enemy closestEnemy = null;
 
         for (Enemy enemy : targetEnemies) {
-            if (limitToView && !targetView.overlaps(enemy.rect)) {
+            if (!arenaBounds.overlaps(enemy.rect)) {
                 continue;
             }
 
@@ -123,12 +133,8 @@ public class Player extends GameObject {
         }
     }
 
-    public void aimAtEnemies(Array<Enemy> enemies, Rectangle visibleArea) {
+    public void aimAtEnemies(Array<Enemy> enemies) {
         targetEnemies = enemies;
-        limitToView = visibleArea != null;
-        if (limitToView) {
-            targetView.set(visibleArea);
-        }
     }
 
     public void changeDirection(Vector2 direction) {

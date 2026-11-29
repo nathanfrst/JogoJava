@@ -32,7 +32,7 @@ public class GameScreen extends ScreenAdapter {
     private final BitmapFont font;
     private final RunRecords records;
 
-    private final TerrainRenderer terrain = new TerrainRenderer();
+    private final Texture background = new Texture(Gdx.files.internal("Mapa/bgd.png"));
     private final GameOverPanel gameOverPanel = new GameOverPanel();
     private final PlayerAnimations playerAnimations = new PlayerAnimations();
     private final Texture enemyTexture = new Texture(Gdx.files.internal("slime.png"));
@@ -43,14 +43,13 @@ public class GameScreen extends ScreenAdapter {
 
     // O mundo usa unidades do jogo. A interface usa pixels da janela.
     private final Viewport gameViewport = new ExtendViewport(WORLD_WIDTH, WORLD_HEIGHT);
-    private final Viewport uiViewport = new ScreenViewport();
+    private final ScreenViewport uiViewport = new ScreenViewport();
     private final GlyphLayout textLayout = new GlyphLayout();
     private final Vector2 inputMovement = new Vector2();
-    private final Vector2 cameraCenter = new Vector2();
-    private final Rectangle attackView = new Rectangle();
+    private final Rectangle arenaBounds = new Rectangle(0f, 0f, WORLD_WIDTH, WORLD_HEIGHT);
 
     private final Player player = new Player(WORLD_WIDTH / 2f, WORLD_HEIGHT / 2f,
-        playerAnimations, attackAnimation, slashSound);
+        playerAnimations, attackAnimation, slashSound, arenaBounds);
     private final Array<Enemy> enemies = new Array<>();
     private final Array<GameObject> worldObjects = new Array<>();
 
@@ -65,17 +64,25 @@ public class GameScreen extends ScreenAdapter {
         batch = game.getBatch();
         font = game.getFont();
         records = game.getRecords();
+        background.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
     }
 
     @Override
     public void show() {
+        resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         resetGame();
     }
 
     @Override
     public void resize(int width, int height) {
-        gameViewport.update(width, height, false);
-        updateCamera();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        gameViewport.update(width, height, true);
+        arenaBounds.setSize(gameViewport.getWorldWidth(), gameViewport.getWorldHeight());
+        player.keepInsideArena();
+        // Em janelas estreitas, reduz a interface para os textos não se sobreporem.
+        uiViewport.setUnitsPerPixel(Math.max(1f, 800f / width));
         uiViewport.update(width, height, true);
     }
 
@@ -118,8 +125,7 @@ public class GameScreen extends ScreenAdapter {
         resultSaved = false;
         newScoreRecord = false;
         elapsedSeconds = 0d;
-        player.reset(WORLD_WIDTH / 2f, WORLD_HEIGHT / 2f);
-        updateCamera();
+        player.reset(arenaBounds.width / 2f, arenaBounds.height / 2f);
 
         enemies.clear();
         enemySpawnTimer = 0f;
@@ -150,12 +156,8 @@ public class GameScreen extends ScreenAdapter {
     }
 
     private void updateGameObjects(float deltaTime) {
-        float left = gameViewport.getCamera().position.x - gameViewport.getWorldWidth() / 2f;
-        float bottom = gameViewport.getCamera().position.y - gameViewport.getWorldHeight() / 2f;
-        attackView.set(left, bottom, gameViewport.getWorldWidth(), gameViewport.getWorldHeight());
-        player.aimAtEnemies(enemies, attackView);
+        player.aimAtEnemies(enemies);
         player.update(deltaTime);
-        updateCamera();
 
         updateEnemySpawning(deltaTime);
         for (Enemy enemy : enemies) {
@@ -197,12 +199,6 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
-    private void updateCamera() {
-        player.getCenter(cameraCenter);
-        gameViewport.getCamera().position.set(cameraCenter.x, cameraCenter.y, 0f);
-        gameViewport.getCamera().update();
-    }
-
     private String getDisplayTime() {
         long wholeSeconds = (long) elapsedSeconds;
         long minutes = wholeSeconds / 60;
@@ -231,7 +227,11 @@ public class GameScreen extends ScreenAdapter {
         batch.setProjectionMatrix(gameViewport.getCamera().combined);
         batch.begin();
 
-        terrain.draw(batch, gameViewport);
+        // A área adicional repete o fundo, mantendo a proporção dos detalhes.
+        float repeatsX = arenaBounds.width / WORLD_WIDTH;
+        float repeatsY = arenaBounds.height / WORLD_HEIGHT;
+        batch.draw(background, 0f, 0f, arenaBounds.width, arenaBounds.height,
+            0f, 1f, repeatsX, 1f - repeatsY);
         player.drawShadow(batch);
         for (Attack attack : player.getAttacks()) {
             attack.draw(batch);
@@ -307,7 +307,7 @@ public class GameScreen extends ScreenAdapter {
         disposed = true;
 
         finishRun();
-        terrain.dispose();
+        background.dispose();
         playerAnimations.dispose();
         gameOverPanel.dispose();
         enemyTexture.dispose();

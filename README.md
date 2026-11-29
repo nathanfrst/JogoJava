@@ -1,7 +1,7 @@
 # JogoJava
 
-Jogo de sobrevivência feito em Java com libGDX. O jogador anda por um campo de
-grama enquanto slimes se aproximam. O ataque é automático.
+Jogo de sobrevivência feito em Java com libGDX. O jogador se movimenta em uma
+arena limitada à área visível enquanto slimes se aproximam. O ataque é automático.
 
 ## Executar
 
@@ -26,7 +26,7 @@ Para gerar o JAR executável em `lwjgl3/build/libs`:
 ## Controles e regras
 
 - Espaço inicia a partida.
-- W, A, S e D movimentam o jogador.
+- W, A, S e D movimentam o jogador dentro das bordas da arena.
 - O ataque é direcionado automaticamente ao slime mais próximo dentro do alcance.
 - Cada slime derrotado vale um ponto.
 - O contato com slimes reduz a vida. A partida termina quando a vida chega a zero.
@@ -70,7 +70,6 @@ Os arquivos abaixo ficam em `core/src/main/java/io/github/projeto`.
 | `PlayerAnimations` | Carregamento das imagens e escolha dos quadros do jogador. |
 | `Enemy` | Perseguição direta e nascimento dos slimes nas bordas da tela. |
 | `Attack` | Área de acerto, animação e duração de um golpe. |
-| `TerrainRenderer` | Desenho da grama visível. |
 | `RunRecords` | Leitura e gravação dos recordes. |
 | `GameOverPanel` | Fundo escurecido e resultados após a morte. |
 
@@ -84,18 +83,29 @@ O mundo usa unidades próprias, enquanto os textos da interface usam pixels.
 `rect` guarda a posição e o tamanho do jogador, dos slimes e dos ataques. Os
 retângulos permitem verificar os acertos dos golpes e o dano por contato.
 
-O cenário contém apenas grama, sem obstáculos. O movimento soma o deslocamento
-diretamente à posição. Os slimes seguem a posição atual do jogador, sem calcular
-caminhos, e surgem nas bordas da tela a cada 0,75 segundo.
+O fundo é uma única imagem, `assets/Mapa/bgd.png`, carregada por `GameScreen`
+e repetida com `TextureWrap.Repeat` para preencher toda a janela sem esticar os
+detalhes. O `ExtendViewport` usa uma área mínima de 16 por 9 unidades e amplia
+a largura ou a altura conforme a proporção da janela, sem faixas pretas. A câmera
+fica centralizada nessa área e não acompanha o jogador.
 
-`TerrainRenderer` escolhe uma variação de grama para cada posição. A mistura
-numérica está isolada em `mixCoordinates`; ela apenas mantém a aparência do chão
-estável e não participa do combate ou das colisões.
+Em janelas estreitas, a interface diminui de escala para manter os textos de
+vida, pontuação e recorde separados.
+
+`Player` soma o deslocamento à posição e usa `MathUtils.clamp` para manter seu
+corpo dentro do retângulo `arenaBounds`, com uma pequena margem para a imagem,
+antes de calcular os ataques. Ao redimensionar a janela, `GameScreen.resize`
+atualiza esse mesmo retângulo e chama `keepInsideArena` para ajustar a posição
+imediatamente. O reinício coloca o jogador no centro da área atual. Os slimes
+continuam surgindo fora das bordas a cada 0,75 segundo e seguem diretamente o
+jogador, sem calcular caminhos.
 
 ## Onde ajustar os valores
 
 | Valor | Local |
 | --- | --- |
+| Tamanho mínimo da arena | `GameScreen.WORLD_WIDTH` e `WORLD_HEIGHT`. |
+| Imagem do fundo | `assets/Mapa/bgd.png`. |
 | Vida inicial e intervalo dos ataques | Constantes no início de `Player`. |
 | Velocidade do jogador | `PlayerMotion.SPEED`. |
 | Velocidade dos slimes | Constante `SPEED` de `Enemy`. |
