@@ -10,6 +10,14 @@ import com.badlogic.gdx.utils.Disposable;
 
 /** Escurece o cenário e apresenta os resultados depois da morte do jogador. */
 public final class GameOverPanel implements Disposable {
+    // O mesmo índice identifica a posição, o tamanho e a cor de cada texto.
+    private static final float[] LINE_OFFSETS = {150f, 108f, 62f, 22f, -38f, -72f, -132f};
+    private static final float[] LINE_SCALES = {1.35f, .65f, .9f, .9f, .75f, .75f, .75f};
+    private static final Color[] LINE_COLORS = {
+        Color.WHITE, Color.LIGHT_GRAY, Color.WHITE, Color.WHITE,
+        Color.LIGHT_GRAY, Color.LIGHT_GRAY, Color.WHITE
+    };
+
     private final Texture backgroundPixel;
     private final GlyphLayout textLayout = new GlyphLayout();
     private final Color savedFontColor = new Color();
@@ -38,42 +46,32 @@ public final class GameOverPanel implements Disposable {
         savedFontColor.set(font.getColor());
         batch.setColor(Color.WHITE);
 
-        float scale = calculateScale(width, height);
+        float horizontalScale = (width - 32f) / 600f;
+        float verticalScale = (height - 32f) / 380f;
+        float scale = Math.max(.1f, Math.min(1f, Math.min(horizontalScale, verticalScale)));
         float centerX = width / 2f;
         float centerY = height / 2f;
-        drawResults(batch, font, centerX, centerY, scale, score, time, records, newScoreRecord);
+        String[] lines = {
+            "FIM DE JOGO",
+            newScoreRecord ? "NOVO RECORDE!" : null,
+            "Score final: " + score,
+            "Tempo sobrevivido: " + time,
+            "Recorde de score: " + records.getBestScore(),
+            "Melhor tempo: " + records.getBestTimeDisplay(),
+            "Aperte R para jogar novamente"
+        };
+        for (int index = 0; index < lines.length; index++) {
+            if (lines[index] != null) {
+                drawCenteredText(batch, font, lines[index], centerX,
+                    centerY + LINE_OFFSETS[index] * scale,
+                    LINE_SCALES[index] * scale, LINE_COLORS[index]);
+            }
+        }
 
         // A fonte é compartilhada: restaura suas propriedades para os próximos desenhos.
         font.getData().setScale(previousScaleX, previousScaleY);
         font.setColor(savedFontColor);
         batch.setPackedColor(previousBatchColor);
-    }
-
-    private float calculateScale(float width, float height) {
-        float horizontalScale = (width - 32f) / 600f;
-        float verticalScale = (height - 32f) / 380f;
-        return Math.max(.1f, Math.min(1f, Math.min(horizontalScale, verticalScale)));
-    }
-
-    private void drawResults(Batch batch, BitmapFont font, float centerX, float centerY,
-                             float scale, int score, String time, RunRecords records,
-                             boolean newScoreRecord) {
-        drawCenteredText(batch, font, "FIM DE JOGO", centerX,
-            centerY + 150f * scale, 1.35f * scale, Color.WHITE);
-        if (newScoreRecord) {
-            drawCenteredText(batch, font, "NOVO RECORDE!", centerX,
-                centerY + 108f * scale, .65f * scale, Color.LIGHT_GRAY);
-        }
-        drawCenteredText(batch, font, "Score final: " + score, centerX,
-            centerY + 62f * scale, .9f * scale, Color.WHITE);
-        drawCenteredText(batch, font, "Tempo sobrevivido: " + time, centerX,
-            centerY + 22f * scale, .9f * scale, Color.WHITE);
-        drawCenteredText(batch, font, "Recorde de score: " + records.getBestScore(), centerX,
-            centerY - 38f * scale, .75f * scale, Color.LIGHT_GRAY);
-        drawCenteredText(batch, font, "Melhor tempo: " + records.getBestTimeDisplay(), centerX,
-            centerY - 72f * scale, .75f * scale, Color.LIGHT_GRAY);
-        drawCenteredText(batch, font, "Aperte R para jogar novamente", centerX,
-            centerY - 132f * scale, .75f * scale, Color.WHITE);
     }
 
     private void drawCenteredText(Batch batch, BitmapFont font, String text,

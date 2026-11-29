@@ -47,28 +47,23 @@ public class ControlScreen extends ScreenAdapter {
         batch.setProjectionMatrix(viewport.getCamera().combined);
         batch.begin();
 
-        float centerX = viewport.getWorldWidth() / 2f;
         float y = viewport.getWorldHeight() / 2f + 180f;
-        drawCenteredText("CONTROLES", centerX, y);
-        y -= 50f;
-        drawCenteredText("W / A / S / D - Mover", centerX, y);
-        y -= 40f;
-        drawCenteredText("Ataque automático - Slimes próximos", centerX, y);
-        y -= 40f;
-        drawCenteredText("R - Reiniciar (quando morto)", centerX, y);
-        y -= 70f;
-        drawCenteredText("Aperte ESPAÇO para iniciar. ", centerX, y);
-        y -= 60f;
-        drawCenteredText("Recorde de score: " + game.getRecords().getBestScore(), centerX, y);
-        y -= 36f;
-        drawCenteredText("Melhor tempo: " + game.getRecords().getBestTimeDisplay(), centerX, y);
+        y = drawLine("CONTROLES", y, 50f);
+        y = drawLine("W / A / S / D - Mover", y, 40f);
+        y = drawLine("Ataque automático - Slimes próximos", y, 40f);
+        y = drawLine("R - Reiniciar (quando morto)", y, 70f);
+        y = drawLine("Aperte ESPAÇO para iniciar. ", y, 60f);
+        y = drawLine("Recorde de score: " + game.getRecords().getBestScore(), y, 36f);
+        drawLine("Melhor tempo: " + game.getRecords().getBestTimeDisplay(), y, 0f);
 
         batch.end();
     }
 
-    private void drawCenteredText(String text, float centerX, float y) {
+    // Desenha uma linha centralizada e devolve a altura da próxima.
+    private float drawLine(String text, float y, float spacing) {
         textLayout.setText(font, text);
-        float x = centerX - textLayout.width / 2f;
+        float x = viewport.getWorldWidth() / 2f - textLayout.width / 2f;
         font.draw(batch, textLayout, x, y);
+        return y - spacing;
     }
 }

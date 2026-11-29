@@ -16,7 +16,6 @@ public class Player extends GameObject {
     private static final float BODY_WIDTH = 20f / 32f;
     private static final float BODY_HEIGHT = 26f / 32f;
 
-    private final ObstacleWorld obstacleWorld;
     private final PlayerAnimations visuals;
     private final PlayerMotion motion = new PlayerMotion();
     private final Animation<Texture> attackAnimation;
@@ -32,13 +31,11 @@ public class Player extends GameObject {
     private float attackTimer;
 
     public Player(float x, float y, PlayerAnimations visuals,
-                  Animation<Texture> attackAnimation, Sound attackSound,
-                  ObstacleWorld obstacleWorld) {
+                  Animation<Texture> attackAnimation, Sound attackSound) {
         super(x, y, BODY_WIDTH, BODY_HEIGHT);
         this.visuals = visuals;
         this.attackAnimation = attackAnimation;
         this.attackSound = attackSound;
-        this.obstacleWorld = obstacleWorld;
     }
 
     public void reset(float x, float y) {
@@ -60,7 +57,8 @@ public class Player extends GameObject {
             return;
         }
 
-        obstacleWorld.move(rect, motion.getDisplacementX(), motion.getDisplacementY());
+        rect.x += motion.getDisplacementX();
+        rect.y += motion.getDisplacementY();
         updateAutomaticAttack(deltaTime);
         updateAttacks(deltaTime);
     }
@@ -167,10 +165,6 @@ public class Player extends GameObject {
 
     public Array<Attack> getAttacks() {
         return attacks;
-    }
-
-    ObstacleWorld getObstacleWorld() {
-        return obstacleWorld;
     }
 
     public void drawShadow(Batch batch) {

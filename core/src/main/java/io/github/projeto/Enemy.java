@@ -33,7 +33,8 @@ public class Enemy extends GameObject {
         float movement = Math.min(SPEED * deltaTime, distanceToPlayer);
         direction.nor();
         direction.scl(movement);
-        player.getObstacleWorld().move(rect, direction.x, direction.y);
+        rect.x += direction.x;
+        rect.y += direction.y;
     }
 
     @Override

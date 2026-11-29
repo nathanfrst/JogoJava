@@ -20,7 +20,11 @@ public final class RunRecords {
     }
 
     public boolean submit(int score, double survivalSeconds) {
-        long wholeSeconds = toWholeSeconds(survivalSeconds);
+        long wholeSeconds = 0L;
+        if (Double.isFinite(survivalSeconds)) {
+            wholeSeconds = (long) Math.max(0d, survivalSeconds);
+        }
+
         boolean improvedScore = score > bestScore;
         boolean improvedTime = wholeSeconds > bestSurvivalSeconds;
         if (!improvedScore && !improvedTime) {
@@ -33,31 +37,16 @@ public final class RunRecords {
         if (improvedTime) {
             bestSurvivalSeconds = wholeSeconds;
         }
-        saveRecords();
+        preferences.putInteger(SCORE_KEY, bestScore);
+        preferences.putLong(TIME_KEY, bestSurvivalSeconds);
+        preferences.flush();
 
         // A mensagem de novo recorde na tela se refere à pontuação.
         return improvedScore;
     }
 
-    private long toWholeSeconds(double seconds) {
-        if (!Double.isFinite(seconds)) {
-            return 0L;
-        }
-        return (long) Math.max(0d, seconds);
-    }
-
-    private void saveRecords() {
-        preferences.putInteger(SCORE_KEY, bestScore);
-        preferences.putLong(TIME_KEY, bestSurvivalSeconds);
-        preferences.flush();
-    }
-
     public int getBestScore() {
         return bestScore;
-    }
-
-    public long getBestSurvivalSeconds() {
-        return bestSurvivalSeconds;
     }
 
     public String getBestTimeDisplay() {

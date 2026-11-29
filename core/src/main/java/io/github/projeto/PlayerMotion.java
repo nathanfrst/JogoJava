@@ -61,30 +61,22 @@ public final class PlayerMotion {
     }
 
     public static Facing directionFacing(float x, float y) {
-        if (x < 0f && y < 0f) {
-            return Facing.LEFT_DOWN;
-        }
-        if (x > 0f && y < 0f) {
-            return Facing.RIGHT_DOWN;
+        boolean left = x < 0f;
+        boolean up = y > 0f;
+
+        // Preserva a preferência pelas diagonais para baixo, usada pelas imagens.
+        if (y < 0f && x != 0f) {
+            return left ? Facing.LEFT_DOWN : Facing.RIGHT_DOWN;
         }
 
-        // A imagem possui seis direções. Movimentos quase verticais usam cima/baixo.
+        // Movimentos quase verticais usam os quadros de cima ou de baixo.
         if (Math.abs(x) < Math.abs(y) * .58f) {
-            if (y > 0f) {
-                return Facing.UP;
-            }
-            return Facing.DOWN;
+            return up ? Facing.UP : Facing.DOWN;
         }
-        if (x < 0f) {
-            if (y > 0f) {
-                return Facing.LEFT_UP;
-            }
-            return Facing.LEFT_DOWN;
+        if (left) {
+            return up ? Facing.LEFT_UP : Facing.LEFT_DOWN;
         }
-        if (y > 0f) {
-            return Facing.RIGHT_UP;
-        }
-        return Facing.RIGHT_DOWN;
+        return up ? Facing.RIGHT_UP : Facing.RIGHT_DOWN;
     }
 
     public void step(float deltaTime) {

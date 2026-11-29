@@ -26,7 +26,6 @@ public class GameScreen extends ScreenAdapter {
     private static final float WORLD_HEIGHT = 9f;
     private static final float DAMAGE_PER_SECOND = 1f;
     private static final float ENEMY_SPAWN_INTERVAL = .75f;
-    private static final int MAX_SPAWN_ATTEMPTS = 8;
     private static final int ATTACK_FRAME_COUNT = 14;
 
     private final Batch batch;
@@ -50,9 +49,8 @@ public class GameScreen extends ScreenAdapter {
     private final Vector2 cameraCenter = new Vector2();
     private final Rectangle attackView = new Rectangle();
 
-    private final ObstacleWorld obstacleWorld = new ObstacleWorld(WORLD_WIDTH / 2f, WORLD_HEIGHT / 2f);
     private final Player player = new Player(WORLD_WIDTH / 2f, WORLD_HEIGHT / 2f,
-        playerAnimations, attackAnimation, slashSound, obstacleWorld);
+        playerAnimations, attackAnimation, slashSound);
     private final Array<Enemy> enemies = new Array<>();
     private final Array<GameObject> worldObjects = new Array<>();
 
@@ -99,7 +97,8 @@ public class GameScreen extends ScreenAdapter {
         }
         processInput();
         updateGameObjects(deltaTime);
-        checkCollision(deltaTime);
+        removeDefeatedEnemies();
+        applyContactDamage(deltaTime);
 
         if (player.isDead()) {
             finishRun();
@@ -119,7 +118,6 @@ public class GameScreen extends ScreenAdapter {
         resultSaved = false;
         newScoreRecord = false;
         elapsedSeconds = 0d;
-        obstacleWorld.reset();
         player.reset(WORLD_WIDTH / 2f, WORLD_HEIGHT / 2f);
         updateCamera();
 
@@ -169,24 +167,8 @@ public class GameScreen extends ScreenAdapter {
         enemySpawnTimer += deltaTime;
         if (enemySpawnTimer >= ENEMY_SPAWN_INTERVAL) {
             enemySpawnTimer -= ENEMY_SPAWN_INTERVAL;
-            spawnEnemy();
+            enemies.add(Enemy.spawn(gameViewport, enemyTexture, player));
         }
-    }
-
-    private void spawnEnemy() {
-        // Se o ponto sorteado estiver bloqueado, tenta outra posição na borda.
-        for (int attempt = 0; attempt < MAX_SPAWN_ATTEMPTS; attempt++) {
-            Enemy enemy = Enemy.spawn(gameViewport, enemyTexture, player);
-            if (obstacleWorld.canStand(enemy.rect)) {
-                enemies.add(enemy);
-                return;
-            }
-        }
-    }
-
-    private void checkCollision(float deltaTime) {
-        removeDefeatedEnemies();
-        applyContactDamage(deltaTime);
     }
 
     private void removeDefeatedEnemies() {
@@ -219,7 +201,6 @@ public class GameScreen extends ScreenAdapter {
         player.getCenter(cameraCenter);
         gameViewport.getCamera().position.set(cameraCenter.x, cameraCenter.y, 0f);
         gameViewport.getCamera().update();
-        obstacleWorld.refresh(gameViewport);
     }
 
     private String getDisplayTime() {
@@ -251,10 +232,6 @@ public class GameScreen extends ScreenAdapter {
         batch.begin();
 
         terrain.draw(batch, gameViewport);
-        obstacleWorld.prepareSprites();
-        for (Obstacle obstacle : obstacleWorld.getObstacles()) {
-            obstacle.drawShadow(batch);
-        }
         player.drawShadow(batch);
         for (Attack attack : player.getAttacks()) {
             attack.draw(batch);
@@ -266,18 +243,10 @@ public class GameScreen extends ScreenAdapter {
 
     private void drawObjectsInDepthOrder() {
         worldObjects.clear();
-        for (Obstacle obstacle : obstacleWorld.getObstacles()) {
-            if (obstacle.isSolid()) {
-                worldObjects.add(obstacle);
-            } else {
-                // Os arbustos pequenos ficam embaixo dos personagens.
-                obstacle.draw(batch);
-            }
-        }
         worldObjects.addAll(enemies);
         worldObjects.add(player);
 
-        // Desenha primeiro quem está mais acima, permitindo passar atrás das árvores.
+        // Desenha primeiro quem está mais acima para manter a profundidade entre personagens.
         worldObjects.sort((first, second) -> Float.compare(second.rect.y, first.rect.y));
         for (GameObject object : worldObjects) {
             object.draw(batch);
@@ -338,7 +307,6 @@ public class GameScreen extends ScreenAdapter {
         disposed = true;
 
         finishRun();
-        obstacleWorld.dispose();
         terrain.dispose();
         playerAnimations.dispose();
         gameOverPanel.dispose();

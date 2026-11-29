@@ -1,7 +1,7 @@
 # JogoJava
 
 Jogo de sobrevivência feito em Java com libGDX. O jogador anda por um campo de
-grama, árvores e arbustos enquanto slimes se aproximam. O ataque é automático.
+grama enquanto slimes se aproximam. O ataque é automático.
 
 ## Executar
 
@@ -63,15 +63,13 @@ Os arquivos abaixo ficam em `core/src/main/java/io/github/projeto`.
 | --- | --- |
 | `GdxGame` | Inicialização e recursos compartilhados entre as telas. |
 | `ControlScreen` | Tela inicial com instruções e recordes. |
-| `GameScreen` | Coordenação da partida, teclado, colisões, câmera e desenho. |
+| `GameScreen` | Coordenação da partida, teclado, combate, câmera e desenho. |
 | `GameObject` | Base comum para posição, tamanho, colisão e desenho. |
 | `Player` | Vida, movimento, escolha do alvo e ataques do jogador. |
 | `PlayerMotion` | Direção, deslocamento e estados parado, andando e morto. |
 | `PlayerAnimations` | Carregamento das imagens e escolha dos quadros do jogador. |
 | `Enemy` | Perseguição direta e nascimento dos slimes nas bordas da tela. |
 | `Attack` | Área de acerto, animação e duração de um golpe. |
-| `Obstacle` | Dados e desenho de uma árvore ou arbusto. |
-| `ObstacleWorld` | Geração da vegetação por regiões e colisão com objetos sólidos. |
 | `TerrainRenderer` | Desenho da grama visível. |
 | `RunRecords` | Leitura e gravação dos recordes. |
 | `GameOverPanel` | Fundo escurecido e resultados após a morte. |
@@ -83,17 +81,12 @@ ele não contém as regras da partida.
 ## Como o mapa funciona
 
 O mundo usa unidades próprias, enquanto os textos da interface usam pixels.
-`rect` é o retângulo usado para posição e colisão. Uma imagem de árvore pode ser
-maior que seu retângulo, pois a colisão deve considerar o tronco, não toda a copa.
+`rect` guarda a posição e o tamanho do jogador, dos slimes e dos ataques. Os
+retângulos permitem verificar os acertos dos golpes e o dano por contato.
 
-`ObstacleWorld` divide o mapa em regiões de 8 por 8 unidades, chamadas de chunks.
-Um `HashMap` associa as coordenadas `(x, y)` de cada região à sua lista de plantas.
-As regiões distantes são descarregadas. A semente depende da posição da região,
-então a vegetação fica igual ao voltar ao mesmo lugar.
-
-O movimento é dividido em passos pequenos e verifica um eixo por vez. Isso evita
-atravessar um tronco entre dois frames. Os slimes seguem a direção do jogador e
-respeitam essas colisões; eles não calculam caminhos para contornar as árvores.
+O cenário contém apenas grama, sem obstáculos. O movimento soma o deslocamento
+diretamente à posição. Os slimes seguem a posição atual do jogador, sem calcular
+caminhos, e surgem nas bordas da tela a cada 0,75 segundo.
 
 `TerrainRenderer` escolhe uma variação de grama para cada posição. A mistura
 numérica está isolada em `mixCoordinates`; ela apenas mantém a aparência do chão
@@ -109,7 +102,6 @@ estável e não participa do combate ou das colisões.
 | Alcance do ataque automático | `Player.ATTACK_RANGE`. |
 | Dano por segundo de contato | `GameScreen.DAMAGE_PER_SECOND`. |
 | Intervalo fixo de nascimento dos slimes | `GameScreen.ENEMY_SPAWN_INTERVAL`. |
-| Quantidade de árvores e arbustos por região | Constantes de `ObstacleWorld`. |
 
 Imagens, sons e fonte ficam em `assets`. Os recursos gráficos são carregados uma
 vez e liberados com `dispose` quando deixam de ser usados. Os testes de lógica

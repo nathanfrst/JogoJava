@@ -95,15 +95,15 @@ public final class PlayerAnimations implements Disposable {
 
     public TextureRegion getFrame(PlayerMotion motion) {
         int direction = motion.getFacing().ordinal();
-        int frame = frameIndex(motion.getState(), motion.getStateTime());
-        switch (motion.getState()) {
-            case IDLE:
-                return idleFrames[direction][frame];
-            case WALK:
-                return walkFrames[direction][motion.getWalkFrame()];
-            default:
-                return deathFrames[direction][frame];
+        if (motion.getState() == PlayerMotion.State.WALK) {
+            return walkFrames[direction][motion.getWalkFrame()];
         }
+
+        int frame = frameIndex(motion.getState(), motion.getStateTime());
+        if (motion.getState() == PlayerMotion.State.IDLE) {
+            return idleFrames[direction][frame];
+        }
+        return deathFrames[direction][frame];
     }
 
     private void drawFrame(Batch batch, TextureRegion frame, Rectangle body) {

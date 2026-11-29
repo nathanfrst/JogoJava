@@ -1,68 +1,36 @@
 package io.github.projeto;
 
-import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
-import com.badlogic.gdx.utils.viewport.Viewport;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
-/** Verifica o mapa e os slimes sem abrir uma janela ou carregar imagens. */
+/** Verifica movimento, perseguição, ataques e vida sem abrir uma janela. */
 public final class WorldLayoutTest {
     public static void main(String[] args) {
-        testWorld();
+        testFreeMovement();
         testDirectPursuit();
-        testSlimeCollision();
         testAutomaticTargetSelection();
         testWalking();
         testLife();
-        System.out.println("WORLD_LAYOUT_PASS: grama, árvores, arbustos, vida e perseguição direta");
+        System.out.println("WORLD_LAYOUT_PASS: movimento livre, perseguição direta, ataques e vida");
     }
 
-    private static void testWorld() {
-        ObstacleWorld world = new ObstacleWorld(8f, 4.5f);
-        Viewport view = new Viewport() {};
-        view.setCamera(new OrthographicCamera());
-        view.setWorldSize(20f, 14f);
-        require(world.canStand(new Rectangle(8f, 4.5f, .625f, .8125f)), "Início bloqueado");
-        java.util.Set<Obstacle.Kind> foundKinds = new java.util.HashSet<>();
-        for (int i = -8; i <= 8; i++) {
-            view.getCamera().position.set(i * 8f, i * 4f, 0f);
-            world.refresh(view);
-            for (Obstacle obstacle : world.getObstacles()) {
-                foundKinds.add(obstacle.getKind());
-                require(obstacle.getKind() == Obstacle.Kind.TREE_A
-                    || obstacle.getKind() == Obstacle.Kind.TREE_B
-                    || obstacle.getKind() == Obstacle.Kind.TREE_C
-                    || obstacle.getKind() == Obstacle.Kind.BUSH
-                    || obstacle.getKind() == Obstacle.Kind.SMALL_BUSH,
-                    "O mapa gerou um objeto diferente de árvore ou arbusto");
-                if (obstacle.isSolid()) {
-                    require(!world.canStand(obstacle.rect), "Colisão de objeto ausente");
-                }
-            }
+    private static void testFreeMovement() {
+        Player player = new Player(0f, 0f, null, null, null);
+        float[][] positions = {{0f, 0f}, {8f, 4.5f}, {-32f, -32f}, {10000f, -10000f}};
+        for (float[] position : positions) {
+            player.reset(position[0], position[1]);
+            player.changeDirection(new Vector2(1f, 0f));
+            player.update(5f);
+            near(player.rect.x, position[0] + 10f, "Cenário bloqueou o movimento horizontal");
+            near(player.rect.y, position[1], "Movimento horizontal alterou a posição vertical");
+            player.changeDirection(new Vector2(0f, -1f));
+            player.update(5f);
+            near(player.rect.y, position[1] - 10f, "Cenário bloqueou o movimento vertical");
         }
-        require(foundKinds.size() == 5, "Vegetação ausente no mapa");
-        view.getCamera().position.set(8f, 4.5f, 0f);
-        world.refresh(view);
-        List<String> before = snapshot(world);
-        view.getCamera().position.set(-500f, 500f, 0f);
-        world.refresh(view);
-        view.getCamera().position.set(8f, 4.5f, 0f);
-        world.refresh(view);
-        require(before.equals(snapshot(world)), "O mapa mudou ao voltar à mesma região");
-
-        world.reset();
-        world.refresh(view);
-        require(before.equals(snapshot(world)), "Reinício alterou a distribuição do mapa");
-
-        world.dispose();
     }
 
     private static void testDirectPursuit() {
-        ObstacleWorld world = new ObstacleWorld(0f, 0f);
-        Player player = new Player(1f, 1f, null, null, null, world);
+        Player player = new Player(1f, 1f, null, null, null);
         Enemy slime = new Enemy(0f, 0f, null, player);
         Vector2 start = slime.getCenter(new Vector2());
         Vector2 expected = player.getCenter(new Vector2()).sub(start).nor();
@@ -85,37 +53,9 @@ public final class WorldLayoutTest {
         slime.rect.x -= .01f;
         slime.update(1f);
         near(slime.getCenter(new Vector2()).dst(playerCenter), 0f, "Slime ultrapassa o jogador");
-        world.dispose();
-    }
-
-    private static void testSlimeCollision() {
-        ObstacleWorld world = new ObstacleWorld(8f, 4.5f);
-        Viewport view = new Viewport() {};
-        view.setCamera(new OrthographicCamera());
-        view.setWorldSize(20f, 14f);
-        view.getCamera().position.set(8f, 4.5f, 0f);
-        world.refresh(view);
-        for (Obstacle obstacle : world.getObstacles()) {
-            if (!obstacle.isSolid()) continue;
-            float centerY = obstacle.rect.y + obstacle.rect.height / 2f;
-            Player player = new Player(obstacle.rect.x + obstacle.rect.width + .2f,
-                centerY - .8125f / 2f, null, null, null, world);
-            Enemy slime = new Enemy(obstacle.rect.x - Enemy.HITBOX_WIDTH - .1f,
-                centerY - Enemy.HITBOX_HEIGHT / 2f, null, player);
-            if (!world.canStand(player.rect) || !world.canStand(slime.rect)) continue;
-            float initialY = slime.rect.y;
-            slime.update(1f);
-            require(slime.rect.x + slime.rect.width <= obstacle.rect.x + .0001f,
-                "Slime atravessou um objeto sólido");
-            near(slime.rect.y, initialY, "Slime calculou um desvio");
-            world.dispose();
-            return;
-        }
-        throw new AssertionError("Não encontrou objeto para testar a colisão do slime");
     }
 
     private static void testAutomaticTargetSelection() {
-        ObstacleWorld world = new ObstacleWorld(0f, 0f);
         int[] playedSounds = {0};
         com.badlogic.gdx.audio.Sound sound = (com.badlogic.gdx.audio.Sound)
             java.lang.reflect.Proxy.newProxyInstance(com.badlogic.gdx.audio.Sound.class.getClassLoader(),
@@ -130,7 +70,7 @@ public final class WorldLayoutTest {
         frames.add((com.badlogic.gdx.graphics.Texture) null);
         com.badlogic.gdx.graphics.g2d.Animation<com.badlogic.gdx.graphics.Texture> animation =
             new com.badlogic.gdx.graphics.g2d.Animation<>(.1f, frames);
-        Player player = new Player(0f, 0f, null, animation, sound, world);
+        Player player = new Player(0f, 0f, null, animation, sound);
         player.reset(0f, 0f);
         player.update(1.6f);
         com.badlogic.gdx.utils.Array<Enemy> enemies = new com.badlogic.gdx.utils.Array<>();
@@ -152,7 +92,6 @@ public final class WorldLayoutTest {
         player.aimAtEnemies(enemies, view);
         player.update(2f);
         require(player.getAttacks().isEmpty(), "Ataque disparou sem um slime próximo");
-        world.dispose();
     }
 
     private static void testWalking() {
@@ -199,8 +138,7 @@ public final class WorldLayoutTest {
     }
 
     private static void testLife() {
-        ObstacleWorld world = new ObstacleWorld(0f, 0f);
-        Player player = new Player(0f, 0f, null, null, null, world);
+        Player player = new Player(0f, 0f, null, null, null);
         near(player.getLife(), 5f, "Vida inicial incorreta");
         player.subLife(.25f);
         near(player.getLife(), 4.75f, "Vida perdeu a precisão de float");
@@ -212,16 +150,6 @@ public final class WorldLayoutTest {
         player.reset(0f, 0f);
         near(player.getLife(), 5f, "Reinício não restaurou a vida");
         require(player.isAlive(), "Jogador não voltou à vida");
-        world.dispose();
-    }
-
-    private static List<String> snapshot(ObstacleWorld world) {
-        List<String> objects = new ArrayList<>();
-        for (Obstacle obstacle : world.getObstacles()) {
-            objects.add(obstacle.getKind() + ":" + obstacle.rect.x + ":" + obstacle.rect.y);
-        }
-        Collections.sort(objects);
-        return objects;
     }
 
     private static void near(float actual, float expected, String message) {
