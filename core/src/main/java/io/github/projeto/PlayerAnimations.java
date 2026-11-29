@@ -8,88 +8,132 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 
-/** One texture per atlas, with six directional rows and eight 48x64 frames. */
+/** Carrega as imagens e escolhe o quadro adequado para cada estado do jogador. */
 public final class PlayerAnimations implements Disposable {
-    public static final int FRAME_WIDTH = 48, FRAME_HEIGHT = 64, FRAME_COUNT = 8;
-    private static final float PIXEL_SCALE = 1f/32f;
-    private static final float FOOT_X = 24f, FOOT_Y = 43f;
+    public static final int FRAME_WIDTH = 48;
+    public static final int FRAME_HEIGHT = 64;
+    public static final int FRAME_COUNT = 8;
+    private static final int DIRECTION_COUNT = 6;
+    private static final float PIXEL_SCALE = 1f / 32f;
+    private static final float FOOT_X = 24f;
+    private static final float FOOT_Y = 43f;
+    private static final float IDLE_DURATION = 1.12f;
+    private static final float WALK_DURATION = .64f;
+
+    // Cada linha representa uma direção; cada coluna representa um quadro.
     private final Array<Texture> textures = new Array<>();
-    private final TextureRegion[][] idle = load("Idle/idle.png",6);
-    private final TextureRegion[][] walk = loadWalkDirections();
-    private final TextureRegion[][] dash = load("Dash/Dash.png",6);
-    private final TextureRegion[][] death = load("Death/death_normal.png",6);
-    private final TextureRegion[][] dust = load("Dash/Dust/Dash_Dust.png",6);
-    private final TextureRegion[][] deathShadow = load("Death Shadow/death_normal.png",6);
-    private final TextureRegion[][] dashShadow = load("Dash_Shadow.png",1);
-    private final TextureRegion shadow = loadSingle("Shadow.png");
+    private final TextureRegion[][] idleFrames;
+    private final TextureRegion[][] walkFrames;
+    private final TextureRegion[][] deathFrames;
+    private final TextureRegion[][] deathShadows;
+    private final TextureRegion shadow;
+
+    public PlayerAnimations() {
+        idleFrames = loadAtlas("Idle/idle.png", DIRECTION_COUNT);
+        walkFrames = loadWalkDirections();
+        deathFrames = loadAtlas("Death/death_normal.png", DIRECTION_COUNT);
+        deathShadows = loadAtlas("Death Shadow/death_normal.png", DIRECTION_COUNT);
+        shadow = loadShadow();
+    }
 
     private TextureRegion[][] loadWalkDirections() {
-        // Bind the named strips explicitly, including the two downward diagonals.
-        String[] names={"down","left_down","left_up","up","right_up","right_down"};
-        TextureRegion[][] result=new TextureRegion[names.length][];
-        for(int row=0;row<names.length;row++) {
-            result[row]=load("Walk/walk_"+names[row]+".png",1)[0];
+        String[] directionNames = {"down", "left_down", "left_up", "up", "right_up", "right_down"};
+        TextureRegion[][] frames = new TextureRegion[DIRECTION_COUNT][];
+        for (int direction = 0; direction < directionNames.length; direction++) {
+            String fileName = "Walk/walk_" + directionNames[direction] + ".png";
+            frames[direction] = loadAtlas(fileName, 1)[0];
         }
-        return result;
+        return frames;
     }
 
-    private TextureRegion[][] load(String relative,int rows) {
-        Texture texture = texture(relative);
-        if (texture.getWidth() != FRAME_WIDTH*FRAME_COUNT || texture.getHeight() != FRAME_HEIGHT*rows)
-            throw new IllegalArgumentException("Unexpected player atlas dimensions: "+relative);
-        return TextureRegion.split(texture,FRAME_WIDTH,FRAME_HEIGHT);
+    private TextureRegion[][] loadAtlas(String fileName, int rows) {
+        Texture texture = loadTexture(fileName);
+        int expectedWidth = FRAME_WIDTH * FRAME_COUNT;
+        int expectedHeight = FRAME_HEIGHT * rows;
+        if (texture.getWidth() != expectedWidth || texture.getHeight() != expectedHeight) {
+            throw new IllegalArgumentException("Dimensões inesperadas na animação: " + fileName);
+        }
+        return TextureRegion.split(texture, FRAME_WIDTH, FRAME_HEIGHT);
     }
-    private TextureRegion loadSingle(String relative) {
-        Texture texture=texture(relative);
-        if (texture.getWidth()!=FRAME_WIDTH || texture.getHeight()!=FRAME_HEIGHT)
-            throw new IllegalArgumentException("Unexpected player shadow dimensions: "+relative);
+
+    private TextureRegion loadShadow() {
+        Texture texture = loadTexture("Shadow.png");
+        if (texture.getWidth() != FRAME_WIDTH || texture.getHeight() != FRAME_HEIGHT) {
+            throw new IllegalArgumentException("Dimensões inesperadas na sombra do jogador");
+        }
         return new TextureRegion(texture);
     }
-    private Texture texture(String relative) {
-        Texture texture=new Texture(Gdx.files.internal("Player/"+relative));
-        texture.setFilter(Texture.TextureFilter.Nearest,Texture.TextureFilter.Nearest);
+
+    private Texture loadTexture(String fileName) {
+        Texture texture = new Texture(Gdx.files.internal("Player/" + fileName));
+        texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         textures.add(texture);
         return texture;
     }
-    public static int frameIndex(PlayerMotion.State state,float time) {
-        float duration = switch(state) {
-            case IDLE -> 1.12f;
-            case WALK -> .64f;
-            case DASH -> PlayerMotion.DASH_DURATION;
-            case DEAD -> PlayerMotion.DEATH_DURATION;
-        };
-        int frame=(int)(Math.max(0f,time)/duration*FRAME_COUNT);
-        return state==PlayerMotion.State.DEAD || state==PlayerMotion.State.DASH
-            ? Math.min(frame,FRAME_COUNT-1) : frame%FRAME_COUNT;
-    }
-    public TextureRegion getFrame(PlayerMotion motion) {
-        int row=motion.getFacing().ordinal(),frame=frameIndex(motion.getState(),motion.getStateTime());
-        return switch(motion.getState()) {
-            case IDLE -> idle[row][frame];
-            case WALK -> walk[row][motion.getWalkFrame()];
-            case DASH -> dash[row][frame];
-            case DEAD -> death[row][frame];
-        };
-    }
-    private void drawFrame(Batch batch,TextureRegion frame,Rectangle body) {
-        batch.draw(frame,body.x+body.width/2f-FOOT_X*PIXEL_SCALE,
-            body.y-(FRAME_HEIGHT-FOOT_Y)*PIXEL_SCALE,
-            FRAME_WIDTH*PIXEL_SCALE,FRAME_HEIGHT*PIXEL_SCALE);
-    }
-    public void drawShadow(Batch batch,Rectangle body,PlayerMotion motion) {
-        int frame=frameIndex(motion.getState(),motion.getStateTime());
-        TextureRegion image=switch(motion.getState()) {
-            case DEAD -> deathShadow[motion.getFacing().ordinal()][frame];
-            case DASH -> dashShadow[0][frame];
-            default -> shadow;
-        };
-        drawFrame(batch,image,body);
-    }
-    public void draw(Batch batch,Rectangle body,PlayerMotion motion) {
-        if(motion.getState()==PlayerMotion.State.DASH) {
-            drawFrame(batch,dust[motion.getFacing().ordinal()][frameIndex(motion.getState(),motion.getStateTime())],body);
+
+    public static int frameIndex(PlayerMotion.State state, float time) {
+        float duration;
+        switch (state) {
+            case IDLE:
+                duration = IDLE_DURATION;
+                break;
+            case WALK:
+                duration = WALK_DURATION;
+                break;
+            default:
+                duration = PlayerMotion.DEATH_DURATION;
+                break;
         }
-        drawFrame(batch,getFrame(motion),body);
+
+        int frame = (int) (Math.max(0f, time) / duration * FRAME_COUNT);
+        if (state == PlayerMotion.State.DEAD) {
+            // A morte para no último quadro; as outras animações se repetem.
+            return Math.min(frame, FRAME_COUNT - 1);
+        }
+        return frame % FRAME_COUNT;
     }
-    @Override public void dispose() { for(Texture texture:textures)texture.dispose();textures.clear(); }
+
+    public TextureRegion getFrame(PlayerMotion motion) {
+        int direction = motion.getFacing().ordinal();
+        int frame = frameIndex(motion.getState(), motion.getStateTime());
+        switch (motion.getState()) {
+            case IDLE:
+                return idleFrames[direction][frame];
+            case WALK:
+                return walkFrames[direction][motion.getWalkFrame()];
+            default:
+                return deathFrames[direction][frame];
+        }
+    }
+
+    private void drawFrame(Batch batch, TextureRegion frame, Rectangle body) {
+        // Alinha os pés da imagem ao retângulo de colisão.
+        float x = body.x + body.width / 2f - FOOT_X * PIXEL_SCALE;
+        float y = body.y - (FRAME_HEIGHT - FOOT_Y) * PIXEL_SCALE;
+        float width = FRAME_WIDTH * PIXEL_SCALE;
+        float height = FRAME_HEIGHT * PIXEL_SCALE;
+        batch.draw(frame, x, y, width, height);
+    }
+
+    public void drawShadow(Batch batch, Rectangle body, PlayerMotion motion) {
+        TextureRegion image = shadow;
+        if (motion.getState() == PlayerMotion.State.DEAD) {
+            int direction = motion.getFacing().ordinal();
+            int frame = frameIndex(motion.getState(), motion.getStateTime());
+            image = deathShadows[direction][frame];
+        }
+        drawFrame(batch, image, body);
+    }
+
+    public void draw(Batch batch, Rectangle body, PlayerMotion motion) {
+        drawFrame(batch, getFrame(motion), body);
+    }
+
+    @Override
+    public void dispose() {
+        for (Texture texture : textures) {
+            texture.dispose();
+        }
+        textures.clear();
+    }
 }

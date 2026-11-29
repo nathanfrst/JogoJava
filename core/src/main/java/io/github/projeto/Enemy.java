@@ -3,69 +3,80 @@ package io.github.projeto;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+/** Slime que anda diretamente em direção à posição atual do jogador. */
 public class Enemy extends GameObject {
-    private static final float SCALE = 1 / 32f;
-    public static final float HITBOX_WIDTH = 12 * SCALE;
-    public static final float HITBOX_HEIGHT = 8 * SCALE;
-    // The 32x32 sprite has 11 transparent rows below the slime's feet.
-    private static final float FOOT_OFFSET = 11 * SCALE;
+    private static final float PIXEL_SCALE = 1f / 32f;
     private static final float SPEED = 1.5f;
-    private final SlimePathFollower pathFollower;
+    // A colisão considera o corpo; a imagem também possui áreas transparentes.
+    public static final float HITBOX_WIDTH = 12 * PIXEL_SCALE;
+    public static final float HITBOX_HEIGHT = 8 * PIXEL_SCALE;
+    private static final float FOOT_OFFSET = 11 * PIXEL_SCALE;
 
-    public Enemy(float x, float y, Texture texture, Player player, SlimeNavigation navigation){
+    private final Player player;
+    private final Vector2 direction = new Vector2();
+
+    public Enemy(float x, float y, Texture texture, Player player) {
         super(x, y, HITBOX_WIDTH, HITBOX_HEIGHT, texture);
-        this.pathFollower = new SlimePathFollower(navigation, player.getObstacleWorld());
+        this.player = player;
+    }
+
+    @Override
+    public void update(float deltaTime) {
+        player.getCenter(direction);
+        direction.sub(rect.x + rect.width / 2f, rect.y + rect.height / 2f);
+
+        // Normalizar mantém a velocidade igual em todas as direções.
+        float distanceToPlayer = direction.len();
+        float movement = Math.min(SPEED * deltaTime, distanceToPlayer);
+        direction.nor();
+        direction.scl(movement);
+        player.getObstacleWorld().move(rect, direction.x, direction.y);
     }
 
     @Override
     public void draw(Batch batch) {
-        float width = texture.getWidth() * SCALE;
-        float height = texture.getHeight() * SCALE;
-        batch.draw(texture, rect.x + rect.width / 2f - width / 2f,
-            rect.y - FOOT_OFFSET, width, height);
+        float imageWidth = texture.getWidth() * PIXEL_SCALE;
+        float imageHeight = texture.getHeight() * PIXEL_SCALE;
+        float imageX = rect.x + rect.width / 2f - imageWidth / 2f;
+        float imageY = rect.y - FOOT_OFFSET;
+        batch.draw(texture, imageX, imageY, imageWidth, imageHeight);
     }
 
-    @Override
-    void update(float deltaTime){
-        pathFollower.update(rect, deltaTime, SPEED);
-    }
-
-    public static Enemy spawn(Viewport viewport, Texture texture, Player player, SlimeNavigation navigation){
+    public static Enemy spawn(Viewport viewport, Texture texture, Player player) {
         int edge = MathUtils.random(3);
-        float width = viewport.getWorldWidth();
-        float height = viewport.getWorldHeight();
-        float left = viewport.getCamera().position.x - width / 2f;
-        float bottom = viewport.getCamera().position.y - height / 2f;
-        float enemyWidth = texture.getWidth() * SCALE;
-        float enemyHeight = texture.getHeight() * SCALE;
-        float horizontalMargin = (enemyWidth - HITBOX_WIDTH) / 2f;
-        float x, y;
+        float viewWidth = viewport.getWorldWidth();
+        float viewHeight = viewport.getWorldHeight();
+        float left = viewport.getCamera().position.x - viewWidth / 2f;
+        float bottom = viewport.getCamera().position.y - viewHeight / 2f;
+        float imageWidth = texture.getWidth() * PIXEL_SCALE;
+        float imageHeight = texture.getHeight() * PIXEL_SCALE;
+        float horizontalMargin = (imageWidth - HITBOX_WIDTH) / 2f;
+        float x;
+        float y;
 
-        // Spawn outside the current view as the camera follows the player.
+        // Escolhe uma das quatro bordas e coloca a imagem fora da tela.
         switch (edge) {
-            case 0: {
-                x = MathUtils.random(left, left + width);
-                y = bottom + height + FOOT_OFFSET;
+            case 0: // Acima.
+                x = MathUtils.random(left, left + viewWidth);
+                y = bottom + viewHeight + FOOT_OFFSET;
                 break;
-            }
-            case 1: {
-                x = left + width + horizontalMargin;
-                y = MathUtils.random(bottom, bottom + height);
+            case 1: // À direita.
+                x = left + viewWidth + horizontalMargin;
+                y = MathUtils.random(bottom, bottom + viewHeight);
                 break;
-            }
-            case 2: {
-                x = MathUtils.random(left, left + width);
-                y = bottom - enemyHeight + FOOT_OFFSET;
+            case 2: // Abaixo.
+                x = MathUtils.random(left, left + viewWidth);
+                y = bottom - imageHeight + FOOT_OFFSET;
                 break;
-            }
-            default: {
-                x = left - enemyWidth + horizontalMargin;
-                y = MathUtils.random(bottom, bottom + height);
+            default: // À esquerda.
+                x = left - imageWidth + horizontalMargin;
+                y = MathUtils.random(bottom, bottom + viewHeight);
                 break;
-            }
         }
-        return new Enemy(x, y, texture, player, navigation);
+
+        return new Enemy(x, y, texture, player);
     }
 }

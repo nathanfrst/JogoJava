@@ -15,6 +15,9 @@
 // Note, the above license and copyright applies to this file only.
 package io.github.projeto.lwjgl3;
 
+// Infraestrutura gerada pelo libGDX para iniciar em Windows, Linux e macOS.
+// As regras do jogo ficam no módulo core; não é necessário alterar este auxiliar.
+
 import com.badlogic.gdx.Version;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3NativesLoader;
 
